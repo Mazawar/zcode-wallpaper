@@ -55585,7 +55585,7 @@ var VERSION;
 var init_version = __esm({
   "src/core/version.ts"() {
     "use strict";
-    VERSION = "1.0.23";
+    VERSION = "1.0.24";
   }
 });
 
