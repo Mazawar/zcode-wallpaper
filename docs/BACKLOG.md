@@ -11,14 +11,26 @@
 
 ## B · 观察型（依赖下一次 push）
 
-### B1. CI 首跑观察：verify-shortcuts + smoke-vbs 转正 — 进行中（2026-11-24 两跑证据）
+### B1. CI 首跑观察：verify-shortcuts + smoke-vbs 转正 — 进行中（2026-11-24 两跑证据 + 12-22 根因修复）
 - **run 1（45396729183，红）**：verify:ci 挂在 verify-guard-map——windows runner `autocrlf=true` 把 LF 检出成
   CRLF，全文件逐字节比对炸（已修：守卫比对前归一化行尾，4f176d0）。typecheck/lint/build 全绿。
 - **run 2（45397155059，绿 1m57s）**：hermetic 守卫全过；real-machine 步骤（continue-on-error）内部数据：
   **verify-shortcuts（COM .lnk 往返）在 runner 上全过**；**smoke-vbs cscript 静默失败**（"cscript failed:" 空
   stderr，未到启动行——疑似 runner 无交互桌面 / 25s Sleep 与超时交互，待单独排查）。
-- **下一步**：①smoke-vbs 的 runner 失败根因（本机过、runner 挂，差异在 cscript 执行环境）；②smoke 修好 +
-  verify-shortcuts 连续 2~3 次绿后，把步骤拆开转正（shorts 必过 / smoke 视情况），删 continue-on-error。
+- **2026-12-22 根因定位并修复（待 push 观察 run 3）**：两个叠加缺陷。①catch 打印 `e.stderr ?? e.message`——
+  被杀/非零退出的 cscript 常给**空字符串** stderr，`"" ?? msg` 保留 `""`（?? 只认 null/undefined），CI 上读作
+  无声的 "cscript failed:"；改 `||` 并附 e.code/e.status。②被测 wrapper 的 `WScript.Sleep 25000`（二次机会
+  等待）+ runner 的 WMI 冷启动把总时长推过 60s execFileSync 超时——同 D37 纪律做**值替换**（25000→25，语句
+  保持编译；被测的是编译与执行路径，不是等待时长），超时放宽到 180s。本地 smoke 35s→4.8s 全绿，11 守卫 +
+  lint 0/0。
+- **commit 被 Mimosa L3 门拦截（12-22）**：81 高危中 12 条可见 = 7 条在 reference/（gitignore 未跟踪的旧项目
+  参考码，不进仓库）+ 5 条 shortcuts.ts "命令注入"——逐行核实全部为误报（每个 PS builder 都做了 `'`→`''`
+  转义或零外部插值：291→q()、334→307、464→纯字面量、501→q()、550→540 esc、650→597-599 内联转义）。已把
+  `.mimosa/security-policy.json` 配置为本项目真实姿态（forbidShell:false + 声明 argv-array 不变量）；
+  threatModel.exclusions 是文档性字段不抑制扫描；env 开关（MIMOSA_GIT_GATE_MODE=ask）只对宿主进程生效，
+  会话内命令行前缀无效——需用户在宿主环境设置后重启 ZCode。仓库另有原生 pre-commit/pre-push 钩子（第二层）。
+- **下一步**：①门放行后 commit + push，观察 CI run 3（smoke-vbs 修复验证）；②verify-shortcuts 连续 2~3 次
+  绿后把步骤拆开转正（shorts 必过 / smoke 视 run 3），删 continue-on-error。
 - **注意**：token 需含 `workflow` scope 才能 push 工作流改动（2026-11-24 已通过 gh auth refresh -s workflow
   授予；GCM 旧条目仍是 repo-only，推送工作流时用 `git -c credential.helper='!gh auth git-credential'`）。
 

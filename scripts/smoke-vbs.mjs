@@ -36,11 +36,18 @@ const testPath = path.join(dir, "zw-launch-test.vbs");
 // commenting excluded exactly the lines we keep changing from cscript
 // compilation, which is how the v9 syntax error (juxtaposed string literal)
 // sailed through. With NoopRun the WHOLE file still compiles, nothing runs.
+// Same discipline for the 25s second-chance wait: token-swap the VALUE
+// (Sleep stays compiled, the wait itself is not under test) — the full wait
+// cost the smoke 25s locally and, on CI runners (WMI cold start + slower
+// disk), pushed the total past the cscript timeout and got it killed.
 const suppressed = [
   "Sub NoopRun(c, s, w)",
   '  ZLog "smoke: sh.Run suppressed: " & c',
   "End Sub",
-  ...fs.readFileSync(vbsPath, "utf8").split("\r\n").map((l) => l.replace(/\bsh\.Run\b/g, "NoopRun")),
+  ...fs
+    .readFileSync(vbsPath, "utf8")
+    .split("\r\n")
+    .map((l) => l.replace(/\bsh\.Run\b/g, "NoopRun").replace(/^(\s*WScript\.Sleep )25000$/, "$125")),
 ].join("\r\n");
 fs.writeFileSync(testPath, suppressed, "utf8");
 
@@ -52,10 +59,16 @@ const ok = (cond, msg) => {
 
 let out = "";
 try {
-  out = execFileSync("cscript", ["//nologo", testPath], { timeout: 60_000, encoding: "utf8" });
+  // 180s: runner images can spend a while in WMI cold start inside the
+  // zcode-probe cascade; the wait itself is token-swapped to 25ms above.
+  out = execFileSync("cscript", ["//nologo", testPath], { timeout: 180_000, encoding: "utf8" });
   ok(true, "cscript ran the wrapper (exit 0, compile + execute clean)");
 } catch (e) {
-  failures.push(`cscript failed: ${String(e.stderr ?? e.message).slice(0, 300)}`);
+  // `||` not `??`: a killed/failed cscript often yields an EMPTY-STRING
+  // stderr, and `"" ?? msg` keeps "" (the CI failure read as a silent
+  // "cscript failed: " with no clue). Surface code/status too.
+  const why = String(e.stderr || e.message || "no detail").slice(0, 300);
+  failures.push(`cscript failed (${String(e.code ?? e.status ?? "exit?")}): ${why}`);
 }
 const log = fs.existsSync(path.join(dir, "zw-serve.log")) ? fs.readFileSync(path.join(dir, "zw-serve.log"), "utf8") : "";
 ok(log.includes("vbs: wrapper v10 boot"), "boot log line present (v10)");
