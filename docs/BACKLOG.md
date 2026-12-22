@@ -23,6 +23,15 @@
   等待）+ runner 的 WMI 冷启动把总时长推过 60s execFileSync 超时——同 D37 纪律做**值替换**（25000→25，语句
   保持编译；被测的是编译与执行路径，不是等待时长），超时放宽到 180s。本地 smoke 35s→4.8s 全绿，11 守卫 +
   lint 0/0。
+- **run 3（50962443381，绿 3m42s，real-machine 内部仍红）**：诊断改进立功——`cscript failed (ETIMEDOUT)`，时间
+  线恰好 180s 整；boot/serve/handshake 三断言过、launch 行未达、仅 1 次 spawn 抑制。根因是**场景分歧**而非超时
+  短：本地 `D:\ZCode\ZCode.exe` 真实存在→`If Not fso.FileExists(zc)` 跳过整个重探针；runner 上不存在→WMI+
+  .lnk 级联探针无果→`zc=""`→**无桌面 runner 上 MsgBox 模态框永挂**（D24 的正确桌面行为，CI 上的死穴）。
+  修复（D37 纪律延续）：探针块门控换 token（`If Not fso.FileExists(zc) Then`→`If 1 = 0 Then`，块保持编译——
+  smoke 钉住主路径 boot→serve→handshake→launch 的确定性，stale-zcode 恢复路径另立场景）；`MsgBox`→`NoopMsgBox`
+  桩（未来任何分支改动也不能让对话框挂死无头 runner）；新增两条"守卫的守卫"断言（门控与桩确实生效）+ 失败时
+  倾倒 zw-serve.log 尾部（runner 失败自解释）。本地 5.1s 全绿（9 断言）。verify-shortcuts 在 runner 上
+  **二连绿**。
 - **commit 被 Mimosa L3 门拦截（12-22）**：81 高危中 12 条可见 = 7 条在 reference/（gitignore 未跟踪的旧项目
   参考码，不进仓库）+ 5 条 shortcuts.ts "命令注入"——逐行核实全部为误报（每个 PS builder 都做了 `'`→`''`
   转义或零外部插值：291→q()、334→307、464→纯字面量、501→q()、550→540 esc、650→597-599 内联转义）。已把
