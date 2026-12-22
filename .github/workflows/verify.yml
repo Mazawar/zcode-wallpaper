@@ -30,7 +30,7 @@ jobs:
       - run: npm run lint
       - run: npm run build
       - run: npm run verify:ci
-      - name: real-machine guard (required): COM shortcut round-trip
+      - name: "real-machine guard (required): COM shortcut round-trip"
         run: node scripts/verify-shortcuts.mjs
-      - name: real-machine guard (required): cscript wrapper compile + execute
+      - name: "real-machine guard (required): cscript wrapper compile + execute"
         run: node scripts/smoke-vbs.mjs
