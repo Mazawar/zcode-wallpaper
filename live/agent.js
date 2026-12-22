@@ -783,9 +783,9 @@
     Backslash: "\\"
   };
   function titleKey(tok) {
-    var km = /^Key([A-Z])$/.exec(tok);
+    var km = tok.match(/^Key([A-Z])$/);
     if (km) return km[1];
-    var dm = /^Digit([0-9])$/.exec(tok);
+    var dm = tok.match(/^Digit([0-9])$/);
     if (dm) return dm[1];
     if (/^[a-z]$/i.test(tok)) return tok.toUpperCase();
     if (/^f\d{1,2}$/i.test(tok)) return tok.toUpperCase();

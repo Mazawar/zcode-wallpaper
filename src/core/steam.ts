@@ -53,7 +53,7 @@ async function regQuery(key: string, value: string): Promise<string | undefined>
   try {
     const { stdout } = await execFileAsync("reg", ["query", key, "/v", value], { timeout: 4000, windowsHide: true });
     // "    SteamPath    REG_SZ    D:\Steam"
-    const m = new RegExp(`${value}\\s+REG_\\w+\\s+(.+)`).exec(stdout);
+    const m = stdout.match(new RegExp(`${value}\\s+REG_\\w+\\s+(.+)`));
     return m ? m[1].trim() : undefined;
   } catch {
     return undefined;

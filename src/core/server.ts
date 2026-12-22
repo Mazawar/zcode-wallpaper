@@ -22,6 +22,7 @@ import os from "node:os";
 import path from "node:path";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
+import { randomInt } from "node:crypto";
 import { liveDir, engineFile } from "./paths.js";
 import {
   DEFAULT_API_PORT,
@@ -528,7 +529,7 @@ export async function startServe(opts: ServeOptions): Promise<void> {
       run: async (req, res) => {
         const body = await readJsonBody(req);
         const dataUri = typeof body?.dataUri === "string" ? body.dataUri : "";
-        const m = /^data:(image\/(?:jpeg|png|webp|gif|bmp));base64,(.+)$/.exec(dataUri);
+        const m = dataUri.match(/^data:(image\/(?:jpeg|png|webp|gif|bmp));base64,(.+)$/);
         if (!m) throw badRequest("dataUri must be a base64 image data URI");
         const bytes = Buffer.from(m[2], "base64");
         if (bytes.length > MAX_WALLPAPER_BYTES) {
@@ -647,7 +648,7 @@ export async function startServe(opts: ServeOptions): Promise<void> {
         const current =
           curCfg.live?.sourceId ??
           (curCfg.mediaType === "video" && curCfg.sceneVideoUrl
-            ? (/\/files\/([^/]+)\//.exec(curCfg.sceneVideoUrl)?.[1] ?? null)
+            ? (curCfg.sceneVideoUrl.match(/\/files\/([^/]+)\//)?.[1] ?? null)
             : null);
         sendJson(res, 200, {
           we: lib.we ? { root: lib.we.root } : null,
@@ -848,7 +849,7 @@ export async function startServe(opts: ServeOptions): Promise<void> {
       run: async (req, res) => {
         const body = await readJsonBody(req);
         const source = typeof body?.source === "string" ? body.source : "";
-        const m = /^data:image\/(?:jpeg|png);base64,(.+)$/.exec(typeof body?.dataUrl === "string" ? body.dataUrl : "");
+        const m = (typeof body?.dataUrl === "string" ? body.dataUrl : "").match(/^data:image\/(?:jpeg|png);base64,(.+)$/);
         if (!source || !m) {
           sendJson(res, 400, { error: "source and dataUrl are required" });
           return;
@@ -1167,7 +1168,7 @@ export async function startServe(opts: ServeOptions): Promise<void> {
     const pool = ids.filter((id) => id !== (cfg.live?.sourceId ?? ""));
     if (pool.length === 0) return undefined;
     return mode === "random"
-      ? pool[Math.floor(Math.random() * pool.length)]
+      ? pool[randomInt(pool.length)]
       : pool[rotationCursor++ % pool.length];
   };
 

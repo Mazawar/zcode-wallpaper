@@ -26,7 +26,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { execFileP as exec } from "./exec.js";
+import { execFileP } from "./exec.js";
 import { wrapperDir } from "./paths.js";
 
 export interface ShortcutSyncResult {
@@ -218,9 +218,9 @@ const DESKTOP_MARKER = "X-zcode-wallpaper-exec";
  * when the content has no Exec to work with.
  */
 export function rewriteDesktopEntry(content: string, wrapperPath: string): { next: string; original: string } | null {
-  const currentExec = /^Exec=(.*)$/m.exec(content)?.[1] ?? "";
+  const currentExec = content.match(/^Exec=(.*)$/m)?.[1] ?? "";
   if (!currentExec.trim()) return null;
-  const original = /^#\s*X-zcode-wallpaper-exec=(.*)$/m.exec(content)?.[1]?.trim() || currentExec.trim();
+  const original = content.match(/^#\s*X-zcode-wallpaper-exec=(.*)$/m)?.[1]?.trim() || currentExec.trim();
   if (desktopEntryIsWrapped(currentExec, wrapperPath)) return { next: content, original };
   const lines = content.split("\n");
   const markerLine = `# ${DESKTOP_MARKER}=${original}`;
@@ -288,7 +288,7 @@ export async function restoreWrappedShortcuts(): Promise<string[]> {
   const zcode = await resolveZcodeExe();
   for (const lnk of collectLnkFiles(shortcutDirs())) {
     try {
-      const { stdout } = await exec("powershell", ["-NoProfile", "-Command", buildRestoreShortcutScript(lnk, zcode)], {
+      const { stdout } = await execFileP("powershell", ["-NoProfile", "-Command", buildRestoreShortcutScript(lnk, zcode)], {
         timeout: 15_000,
         windowsHide: true,
       });
@@ -331,7 +331,7 @@ Write-Output $count`;
  *  launch-safety net rather than delete on a blind guess. */
 export async function wrappedShortcutsRemaining(): Promise<number> {
   try {
-    const { stdout } = await exec("powershell", ["-NoProfile", "-Command", buildCountWrappedScript(shortcutDirs())], {
+    const { stdout } = await execFileP("powershell", ["-NoProfile", "-Command", buildCountWrappedScript(shortcutDirs())], {
       timeout: 30_000,
       windowsHide: true,
     });
@@ -461,7 +461,7 @@ ${psZcodeCandidateLines("z").map((l) => "  " + l).join("\n")}
 if (-not $z) { for ($d = 67; $d -le 90; $d++) { $p = ([char]$d + ':\\ZCode\\ZCode.exe'); if (Test-Path $p) { $z = $p; break } } }
 if ($z -and (Test-Path $z)) { Write-Output $z }`;
   try {
-    const { stdout } = await exec("powershell", ["-NoProfile", "-Command", script], { timeout: 20_000, windowsHide: true });
+    const { stdout } = await execFileP("powershell", ["-NoProfile", "-Command", script], { timeout: 20_000, windowsHide: true });
     return stdout.trim();
   } catch {
     return "";
@@ -498,7 +498,7 @@ async function createFallbackLauncher(launcher: { dir: string }, zcode: string):
   if (!fs.existsSync(vbsFile)) return "";
   const lnkPath = path.join(shortcutDirs()[0], FALLBACK_LNK_NAME);
   try {
-    const { stdout } = await exec("powershell", ["-NoProfile", "-Command", buildCreateFallbackScript(vbsFile, zcode, lnkPath)], {
+    const { stdout } = await execFileP("powershell", ["-NoProfile", "-Command", buildCreateFallbackScript(vbsFile, zcode, lnkPath)], {
       timeout: 15_000,
       windowsHide: true,
     });
@@ -547,7 +547,7 @@ $out = @()
 ${probes}
 if ($out.Count) { $out -join [char]10 }`;
     try {
-      const { stdout } = await exec("powershell", ["-NoProfile", "-Command", script], { timeout: 30_000, windowsHide: true });
+      const { stdout } = await execFileP("powershell", ["-NoProfile", "-Command", script], { timeout: 30_000, windowsHide: true });
       for (const line of stdout.split("\n")) {
         const t = line.trim();
         if (t) targetMatched.push(t);
@@ -647,7 +647,7 @@ ${psZcodeCandidateLines("zcode").map((l) => "  " + l).join("\n")}
   Write-Output ('updated|' + $zcode)
 } catch { Write-Output ('err|' + $_.Exception.Message) }`;
     try {
-      const { stdout } = await exec("powershell", ["-NoProfile", "-Command", script], { timeout: 15_000, windowsHide: true });
+      const { stdout } = await execFileP("powershell", ["-NoProfile", "-Command", script], { timeout: 15_000, windowsHide: true });
       const { kind, zcode } = parseLnkOutcome(stdout.trim());
       if (zcode && !zcodeKnown) zcodeKnown = zcode;
       if (kind === "updated" || kind === "has-flag") {
@@ -1007,7 +1007,7 @@ async function ensureLinuxDesktopEntries(port: number): Promise<ShortcutSyncResu
   for (const entry of entries) {
     try {
       const content = fs.readFileSync(entry, "utf8");
-      const currentExec = /^Exec=(.*)$/m.exec(content)?.[1] ?? "";
+      const currentExec = content.match(/^Exec=(.*)$/m)?.[1] ?? "";
       if (!desktopEntryIsZcode(currentExec) && !desktopEntryIsWrapped(currentExec, wrapper)) {
         result.skipped.push(entry);
         continue;

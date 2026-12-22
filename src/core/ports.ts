@@ -171,8 +171,8 @@ export function readHandshake(): SessionPorts {
   try {
     const text = fs.readFileSync(handshakePath(), "utf8");
     const out: SessionPorts = {};
-    const cdp = /^cdp=(\d+)/m.exec(text);
-    const api = /^api=(\d+)/m.exec(text);
+    const cdp = text.match(/^cdp=(\d+)/m);
+    const api = text.match(/^api=(\d+)/m);
     if (cdp) out.cdpPort = Number(cdp[1]);
     if (api) out.apiPort = Number(api[1]);
     return out;

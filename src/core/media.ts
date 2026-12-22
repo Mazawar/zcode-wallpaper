@@ -96,7 +96,7 @@ export function sendStaticFile(
   });
 
   // Handles "bytes=A-B", "bytes=A-" and suffix "bytes=-N".
-  const range = /bytes=(\d*)-(\d*)/.exec(req.headers.range ?? "");
+  const range = (req.headers.range ?? "").match(/bytes=(\d*)-(\d*)/);
   const pipe = (opts2?: { start: number; end: number }) => {
     // A client abort (the cross-fade drops the old engine's in-flight media
     // fetch mid-body) must not escalate to an unhandled stream error — that

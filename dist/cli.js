@@ -47621,7 +47621,7 @@ function buildPayload(config, assets, opts = {}) {
     if (config.live?.poster) {
       underlay = `http://127.0.0.1:${config.apiPort}/files/${config.live.sourceId}/${config.live.poster.split(/[\\/]/).map(encodeURIComponent).join("/")}`;
     } else if (config.mediaType === "video" && config.monetSourcePath && fs7.existsSync(config.monetSourcePath)) {
-      const id = /\/files\/([^/]+)\//.exec(config.sceneVideoUrl ?? "")?.[1];
+      const id = (config.sceneVideoUrl ?? "").match(/\/files\/([^/]+)\//)?.[1];
       if (id) {
         underlay = `http://127.0.0.1:${config.apiPort}/files/${id}/${encodeURIComponent(path3.basename(config.monetSourcePath))}`;
       }
@@ -48118,7 +48118,7 @@ async function regQuery(key, value) {
   if (process.platform !== "win32") return void 0;
   try {
     const { stdout } = await execFileAsync2("reg", ["query", key, "/v", value], { timeout: 4e3, windowsHide: true });
-    const m = new RegExp(`${value}\\s+REG_\\w+\\s+(.+)`).exec(stdout);
+    const m = stdout.match(new RegExp(`${value}\\s+REG_\\w+\\s+(.+)`));
     return m ? m[1].trim() : void 0;
   } catch {
     return void 0;
@@ -48702,9 +48702,9 @@ function desktopEntryIsZcode(execLine) {
   return base.startsWith("zcode");
 }
 function rewriteDesktopEntry(content, wrapperPath) {
-  const currentExec = /^Exec=(.*)$/m.exec(content)?.[1] ?? "";
+  const currentExec = content.match(/^Exec=(.*)$/m)?.[1] ?? "";
   if (!currentExec.trim()) return null;
-  const original = /^#\s*X-zcode-wallpaper-exec=(.*)$/m.exec(content)?.[1]?.trim() || currentExec.trim();
+  const original = content.match(/^#\s*X-zcode-wallpaper-exec=(.*)$/m)?.[1]?.trim() || currentExec.trim();
   if (desktopEntryIsWrapped(currentExec, wrapperPath)) return { next: content, original };
   const lines = content.split("\n");
   const markerLine = `# ${DESKTOP_MARKER}=${original}`;
@@ -49321,7 +49321,7 @@ async function ensureLinuxDesktopEntries(port) {
   for (const entry of entries) {
     try {
       const content = fs14.readFileSync(entry, "utf8");
-      const currentExec = /^Exec=(.*)$/m.exec(content)?.[1] ?? "";
+      const currentExec = content.match(/^Exec=(.*)$/m)?.[1] ?? "";
       if (!desktopEntryIsZcode(currentExec) && !desktopEntryIsWrapped(currentExec, wrapper)) {
         result.skipped.push(entry);
         continue;
@@ -49396,7 +49396,7 @@ function sendStaticFile(req, res, filePath, opts = {}) {
     ...baseHeaders,
     ...extra
   });
-  const range = /bytes=(\d*)-(\d*)/.exec(req.headers.range ?? "");
+  const range = (req.headers.range ?? "").match(/bytes=(\d*)-(\d*)/);
   const pipe = (opts2) => {
     const stream = opts2 ? fs15.createReadStream(filePath, opts2) : fs15.createReadStream(filePath);
     stream.on("error", () => {
@@ -52954,6 +52954,7 @@ import os6 from "node:os";
 import path14 from "node:path";
 import { execFile as execFile4 } from "node:child_process";
 import { promisify as promisify4 } from "node:util";
+import { randomInt } from "node:crypto";
 function sendJson(res, code, body) {
   try {
     res.writeHead(code, {
@@ -53260,7 +53261,7 @@ async function startServe(opts) {
       run: async (req, res) => {
         const body = await readJsonBody(req);
         const dataUri = typeof body?.dataUri === "string" ? body.dataUri : "";
-        const m = /^data:(image\/(?:jpeg|png|webp|gif|bmp));base64,(.+)$/.exec(dataUri);
+        const m = dataUri.match(/^data:(image\/(?:jpeg|png|webp|gif|bmp));base64,(.+)$/);
         if (!m) throw badRequest("dataUri must be a base64 image data URI");
         const bytes = Buffer.from(m[2], "base64");
         if (bytes.length > MAX_WALLPAPER_BYTES) {
@@ -53370,7 +53371,7 @@ async function startServe(opts) {
           }
         }
         const curCfg = runtimeConfig();
-        const current = curCfg.live?.sourceId ?? (curCfg.mediaType === "video" && curCfg.sceneVideoUrl ? /\/files\/([^/]+)\//.exec(curCfg.sceneVideoUrl)?.[1] ?? null : null);
+        const current = curCfg.live?.sourceId ?? (curCfg.mediaType === "video" && curCfg.sceneVideoUrl ? curCfg.sceneVideoUrl.match(/\/files\/([^/]+)\//)?.[1] ?? null : null);
         sendJson(res, 200, {
           we: lib.we ? { root: lib.we.root } : null,
           steamRoots: lib.steamRoots,
@@ -53566,7 +53567,7 @@ async function startServe(opts) {
       run: async (req, res) => {
         const body = await readJsonBody(req);
         const source = typeof body?.source === "string" ? body.source : "";
-        const m = /^data:image\/(?:jpeg|png);base64,(.+)$/.exec(typeof body?.dataUrl === "string" ? body.dataUrl : "");
+        const m = (typeof body?.dataUrl === "string" ? body.dataUrl : "").match(/^data:image\/(?:jpeg|png);base64,(.+)$/);
         if (!source || !m) {
           sendJson(res, 400, { error: "source and dataUrl are required" });
           return;
@@ -53809,7 +53810,7 @@ async function startServe(opts) {
     if (lib) for (const w of lib.wallpapers) ids.push(w.id);
     const pool = ids.filter((id) => id !== (cfg.live?.sourceId ?? ""));
     if (pool.length === 0) return void 0;
-    return mode === "random" ? pool[Math.floor(Math.random() * pool.length)] : pool[rotationCursor++ % pool.length];
+    return mode === "random" ? pool[randomInt(pool.length)] : pool[rotationCursor++ % pool.length];
   };
   setInterval(() => {
     void (async () => {

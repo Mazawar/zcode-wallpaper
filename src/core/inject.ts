@@ -263,7 +263,7 @@ export function buildPayload(config: BeautifyConfig, assets?: WallpaperAssets, o
         .map(encodeURIComponent)
         .join("/")}`;
     } else if (config.mediaType === "video" && config.monetSourcePath && fs.existsSync(config.monetSourcePath)) {
-      const id = /\/files\/([^/]+)\//.exec(config.sceneVideoUrl ?? "")?.[1];
+      const id = (config.sceneVideoUrl ?? "").match(/\/files\/([^/]+)\//)?.[1];
       if (id) {
         underlay = `http://127.0.0.1:${config.apiPort}/files/${id}/${encodeURIComponent(path.basename(config.monetSourcePath))}`;
       }
