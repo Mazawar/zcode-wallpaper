@@ -334,3 +334,19 @@
   zw-launch.vbs 将在下一次插件会话重烘焙时拿到修复（内容比对必不相等）。11 守卫 + cscript 冒烟全绿，lint 0/0。
 
 
+
+- **D41 smoke 测试的跨机器确定性与无头环境的模态死锁（BACKLOG B1 收官）**：smoke-vbs 在 CI runner 上连挂三跑
+  （run 2 静默空消息 / run 3 ETIMEDOUT@180s / run 4 修复后首绿），三轮剥洋葱出四条相互叠加的教训。①**诊断输
+  出不许吞空串**：`String(e.stderr ?? e.message)` 在被杀进程给空字符串 stderr 时保留 `""`（?? 只认
+  null/undefined），CI 上读作无声的 "cscript failed:"——改 `||` 并附 e.code/e.status，下一跑立即给出
+  ETIMEDOUT 定性。②**抑制纪律继续兑现**：被测 wrapper 的 `WScript.Sleep 25000` 用**值替换**（25000→25，语句
+  保持编译，D37 同款）而非删除。③**真根因是场景分歧而非慢**：本地 `D:\ZCode\ZCode.exe` 真实存在 →
+  `If Not fso.FileExists(zc)` 整个重探针被跳过；runner 上不存在 → WMI+.lnk 级联探针无果 → `zc=""` → 走 D24
+  回退分支弹 **MsgBox 模态框**——真实桌面上正确的设计，无头 runner 上是**永恒挂起**（时间戳证据：恰在
+  180s 超时整被杀，launch 行未达）。修法：探针块**门控换 token**（条件→`If 1 = 0`，块保持编译）钉住主路径
+  在任何机器上确定性一致；`MsgBox`→`NoopMsgBox` 桩做防线（未来分支改动也挂不死无头环境）；stale-zcode 恢复
+  路径另立场景而非靠运气。④**守卫的守卫**：对每处抑制 swap 加断言（门控生效、桩已编译），防止模板改名后
+  smoke 静默退化回真对话框+25s 等待；失败时倾倒 zw-serve.log 尾部，runner-only 失败从此自解释。收尾：
+  verify-shortcuts 三连绿 + smoke-vbs 首绿后，real-machine 步骤拆成两个**必过**步骤（一个 flake 不再掩盖
+  另一个的信号），删 continue-on-error。教训入册：**给无头环境跑交互式脚本，先把每个用户可见的出口
+  （对话框/等待/探针）过一遍「无头下会发生什么」；跨机器 smoke 必须钉住同一条分支路径。**

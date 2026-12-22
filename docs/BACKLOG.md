@@ -11,7 +11,7 @@
 
 ## B · 观察型（依赖下一次 push）
 
-### B1. CI 首跑观察：verify-shortcuts + smoke-vbs 转正 — 进行中（2026-11-24 两跑证据 + 12-22 根因修复）
+### ~~B1. CI 首跑观察：verify-shortcuts + smoke-vbs 转正~~ ✅ 2026-12-22 完成（run 4 首绿 + 转正，教训入 DECISIONS D41）
 - **run 1（45396729183，红）**：verify:ci 挂在 verify-guard-map——windows runner `autocrlf=true` 把 LF 检出成
   CRLF，全文件逐字节比对炸（已修：守卫比对前归一化行尾，4f176d0）。typecheck/lint/build 全绿。
 - **run 2（45397155059，绿 1m57s）**：hermetic 守卫全过；real-machine 步骤（continue-on-error）内部数据：
@@ -38,8 +38,11 @@
   `.mimosa/security-policy.json` 配置为本项目真实姿态（forbidShell:false + 声明 argv-array 不变量）；
   threatModel.exclusions 是文档性字段不抑制扫描；env 开关（MIMOSA_GIT_GATE_MODE=ask）只对宿主进程生效，
   会话内命令行前缀无效——需用户在宿主环境设置后重启 ZCode。仓库另有原生 pre-commit/pre-push 钩子（第二层）。
-- **下一步**：①门放行后 commit + push，观察 CI run 3（smoke-vbs 修复验证）；②verify-shortcuts 连续 2~3 次
-  绿后把步骤拆开转正（shorts 必过 / smoke 视 run 3），删 continue-on-error。
+- **下一步**：~~①门放行后 commit + push，观察 CI run 3（smoke-vbs 修复验证）；②verify-shortcuts 连续 2~3 次
+  绿后把步骤拆开转正（shorts 必过 / smoke 视 run 3），删 continue-on-error。~~
+  → 已完成：run 4（50963944007，1m10s）smoke-vbs **首次 runner 全绿**（cscript exit 0、6s 跑完、两条守卫的
+  守卫过）；verify-shortcuts 三连绿（run 2/3/4）。real-machine 步骤已拆成两个必过步骤并删
+  continue-on-error。B1 关闭，教训入 DECISIONS D41。
 - **注意**：token 需含 `workflow` scope 才能 push 工作流改动（2026-11-24 已通过 gh auth refresh -s workflow
   授予；GCM 旧条目仍是 repo-only，推送工作流时用 `git -c credential.helper='!gh auth git-credential'`）。
 
