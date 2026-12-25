@@ -17,7 +17,8 @@ wallpaper or panel is not working.
   Accepts a `.pkg` file, a wallpaper directory (project.json), a `.zw.zip` package, a video, an
   image, a workshop item id, or a library id from `list_wallpapers`.
 - `apply_options` — blur, dim, Monet on/off, wallpaper visibility, fit (cover/contain/smart/
-  stretch), live fps cap, audio mute. Blur does NOT zoom the framing (D16).
+  stretch), live fps cap, render quality preset (low/balanced/high/ultra, default balanced —
+  D20), audio mute. Blur does NOT zoom the framing (D16).
 - `wallpaper_status` / `refresh_theme` / `reset_appearance`.
 
 Cross-machine story: export any wallpaper as `.zw.zip` from the panel, import on a machine with
