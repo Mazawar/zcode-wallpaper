@@ -55546,6 +55546,7 @@ async function enumerateWallpapers(force = false) {
       }
       for (const name of names3) {
         const dir = path8.join(base, name);
+        if (!dir.startsWith(base + path8.sep)) continue;
         if (seen.has(pathKey(dir))) continue;
         seen.add(pathKey(dir));
         const entry = entryFromDir(dir, `we-${origin}-${name}`, origin);
@@ -55585,7 +55586,7 @@ var VERSION;
 var init_version = __esm({
   "src/core/version.ts"() {
     "use strict";
-    VERSION = "1.0.24";
+    VERSION = "1.0.26";
   }
 });
 
@@ -55680,9 +55681,9 @@ function sendStaticFile(req, res, filePath, opts = {}) {
 function safeJoin(root, rel) {
   const clean = rel.replace(/\\/g, "/").split("/").filter((s2) => s2 && s2 !== "." && s2 !== "..").join("/");
   if (!clean) return root;
-  const target = path10.resolve(root, clean);
-  const relFromRoot = path10.relative(path10.resolve(root), target);
-  if (relFromRoot.startsWith("..") || path10.isAbsolute(relFromRoot)) return void 0;
+  const rootAbs = path10.resolve(root);
+  const target = path10.resolve(rootAbs, clean);
+  if (target !== rootAbs && !target.startsWith(rootAbs + path10.sep)) return void 0;
   return target;
 }
 var MIME;
@@ -58916,12 +58917,35 @@ function resolveSceneInput(input) {
   }
   return path12.dirname(path12.resolve(input));
 }
+function customSourceId(dir) {
+  return `custom-${crypto2.createHash("sha256").update(dir.toLowerCase()).digest("hex").slice(0, 10)}`;
+}
+function migrateCustomSourceIds() {
+  const sources = storedCustomSources();
+  if (!sources.length) return 0;
+  const cfg = loadConfig();
+  const remap = /* @__PURE__ */ new Map();
+  let changed = 0;
+  for (const c3 of sources) {
+    const id = customSourceId(c3.dir);
+    if (id !== c3.id) {
+      remap.set(c3.id, id);
+      c3.id = id;
+      changed++;
+    }
+  }
+  if (!changed) return 0;
+  const live = cfg.live;
+  if (live?.sourceId && remap.has(live.sourceId)) live.sourceId = remap.get(live.sourceId);
+  saveConfig({ ...cfg, customSources: sources });
+  return changed;
+}
 function registerCustomSource(input) {
   const dir = path12.resolve(resolveSceneInput(input));
   if (!fs17.existsSync(dir) || !fs17.statSync(dir).isDirectory()) {
     throw new Error(`not a wallpaper directory: ${dir}`);
   }
-  const id = `custom-${crypto2.createHash("sha1").update(dir.toLowerCase()).digest("hex").slice(0, 10)}`;
+  const id = customSourceId(dir);
   const sources = storedCustomSources().filter((c3) => c3.id !== id);
   let name;
   try {
@@ -60110,6 +60134,8 @@ async function shutdownServe() {
 async function startServe(opts) {
   let { cdpPort, apiPort } = opts;
   const runtimeConfig = () => currentConfig(cdpPort, apiPort);
+  const migrated = migrateCustomSourceIds();
+  if (migrated) console.error(`[serve] migrated ${migrated} custom-source id(s) to sha256`);
   let cdpAbsent = false;
   let lastRotateAt = Date.now();
   let rotationCursor = 0;
@@ -60303,7 +60329,11 @@ async function startServe(opts) {
           throw badRequest(`image too large (max ${MAX_WALLPAPER_BYTES / 1024 / 1024} MB)`);
         }
         fs19.mkdirSync(dataDir(), { recursive: true });
-        const dest = path14.join(dataDir(), "wallpaper" + IMAGE_EXT[m[1]]);
+        const root = dataDir();
+        const ext = IMAGE_EXT[m[1]];
+        if (!ext) throw badRequest(`unsupported image type: ${m[1]}`);
+        const dest = path14.join(root, "wallpaper" + ext);
+        if (!dest.startsWith(root + path14.sep)) throw badRequest("destination escapes data dir");
         fs19.writeFileSync(dest, bytes);
         primeAssets(dest, await loadWallpaper(dest));
         reply(res, await applyImageConfig(dest));
@@ -71329,7 +71359,9 @@ async function applyWallpaper(imagePath, opts = {}) {
   const config2 = baseConfig(opts, loadConfig());
   if (!fs13.existsSync(abs)) throw new Error(`Image not found: ${abs}`);
   fs13.mkdirSync(dataDir(), { recursive: true });
-  const dest = path9.join(dataDir(), "wallpaper" + path9.extname(abs).toLowerCase());
+  const root = dataDir();
+  const dest = path9.join(root, "wallpaper" + path9.extname(abs).toLowerCase());
+  if (!dest.startsWith(root + path9.sep)) throw new Error(`destination escapes data dir: ${dest}`);
   if (dest !== abs) fs13.copyFileSync(abs, dest);
   const next = {
     ...config2,

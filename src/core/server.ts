@@ -51,6 +51,7 @@ import {
   deleteSource,
   liveFrameFile,
   migrateLegacyVideo,
+  migrateCustomSourceIds,
   type ApplyLiveResult,
 } from "./sources.js";
 import {
@@ -295,6 +296,12 @@ export async function startServe(opts: ServeOptions): Promise<void> {
   let { cdpPort, apiPort } = opts;
   const runtimeConfig = () => currentConfig(cdpPort, apiPort);
 
+  // One-time sha1 -> sha256 custom-source id migration (D42): ids are pure
+  // functions of their dir, so the rewrite is deterministic; the current
+  // selection's reference moves in the same save.
+  const migrated = migrateCustomSourceIds();
+  if (migrated) console.error(`[serve] migrated ${migrated} custom-source id(s) to sha256`);
+
   // Set by the CDP-absent watchdog below; surfaced through /api/health so
   // any agent diagnosing a "installed but panel-less" machine lands on the
   // answer instead of guessing.
@@ -536,7 +543,13 @@ export async function startServe(opts: ServeOptions): Promise<void> {
           throw badRequest(`image too large (max ${MAX_WALLPAPER_BYTES / 1024 / 1024} MB)`);
         }
         fs.mkdirSync(dataDir(), { recursive: true });
-        const dest = path.join(dataDir(), "wallpaper" + IMAGE_EXT[m[1]]);
+        const root = dataDir();
+        const ext = IMAGE_EXT[m[1] as keyof typeof IMAGE_EXT];
+        if (!ext) throw badRequest(`unsupported image type: ${m[1]}`);
+        const dest = path.join(root, "wallpaper" + ext);
+        // boundary pin: ext comes from the fixed IMAGE_EXT table over the
+        // regex-closed mime set; the check keeps writes provably inside dataDir()
+        if (!dest.startsWith(root + path.sep)) throw badRequest("destination escapes data dir");
         fs.writeFileSync(dest, bytes);
         primeAssets(dest, await loadWallpaper(dest));
         reply(res, await applyImageConfig(dest));

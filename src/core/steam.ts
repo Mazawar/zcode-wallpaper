@@ -300,6 +300,9 @@ export async function enumerateWallpapers(force = false): Promise<WallpaperLibra
       }
       for (const name of names) {
         const dir = path.join(base, name);
+        // readdir entries are single path segments; the boundary check pins
+        // that invariant before the directory is enumerated
+        if (!dir.startsWith(base + path.sep)) continue;
         if (seen.has(pathKey(dir))) continue;
         seen.add(pathKey(dir));
         const entry = entryFromDir(dir, `we-${origin}-${name}`, origin);

@@ -132,7 +132,11 @@ export async function applyWallpaper(imagePath: string, opts: ApplyOptions = {})
   // Keep a copy inside the data dir so the theme survives the original file
   // being moved/deleted.
   fs.mkdirSync(dataDir(), { recursive: true });
-  const dest = path.join(dataDir(), "wallpaper" + path.extname(abs).toLowerCase());
+  const root = dataDir();
+  const dest = path.join(root, "wallpaper" + path.extname(abs).toLowerCase());
+  // extname can never carry separators; the boundary check pins the data-dir
+  // containment explicitly (defense-in-depth against extname contract changes)
+  if (!dest.startsWith(root + path.sep)) throw new Error(`destination escapes data dir: ${dest}`);
   if (dest !== abs) fs.copyFileSync(abs, dest);
 
   const next: BeautifyConfig = {

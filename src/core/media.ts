@@ -159,8 +159,9 @@ export function sendStaticFile(
 export function safeJoin(root: string, rel: string): string | undefined {
   const clean = rel.replace(/\\/g, "/").split("/").filter((s) => s && s !== "." && s !== "..").join("/");
   if (!clean) return root;
-  const target = path.resolve(root, clean);
-  const relFromRoot = path.relative(path.resolve(root), target);
-  if (relFromRoot.startsWith("..") || path.isAbsolute(relFromRoot)) return undefined;
+  const rootAbs = path.resolve(root);
+  const target = path.resolve(rootAbs, clean);
+  // boundary check in the canonical startsWith form
+  if (target !== rootAbs && !target.startsWith(rootAbs + path.sep)) return undefined;
   return target;
 }

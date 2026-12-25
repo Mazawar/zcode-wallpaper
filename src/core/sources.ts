@@ -151,13 +151,46 @@ function resolveSceneInput(input: string): string {
   return path.dirname(path.resolve(input));
 }
 
+/** Deterministic custom-source id from the resolved directory (D42: sha256 —
+ *  sha1 ids from older versions are migrated once at boot, see
+ *  migrateCustomSourceIds; reads match stored ids verbatim either way). */
+export function customSourceId(dir: string): string {
+  return `custom-${crypto.createHash("sha256").update(dir.toLowerCase()).digest("hex").slice(0, 10)}`;
+}
+
+/** One-time-per-boot migration: rewrite sha1-era custom-source ids to the
+ *  sha256 derivation (ids are pure functions of dir, so this is a deterministic
+ *  rewrite, never a guess). Returns how many ids were rewritten; rewrites the
+ *  current selection's reference in the same save so the live wallpaper never
+ *  blips. Old backups restored later still work — reads accept any stored id. */
+export function migrateCustomSourceIds(): number {
+  const sources = storedCustomSources();
+  if (!sources.length) return 0;
+  const cfg = loadConfig();
+  const remap = new Map<string, string>();
+  let changed = 0;
+  for (const c of sources) {
+    const id = customSourceId(c.dir);
+    if (id !== c.id) {
+      remap.set(c.id, id);
+      c.id = id;
+      changed++;
+    }
+  }
+  if (!changed) return 0;
+  const live = cfg.live as { sourceId?: string } | undefined;
+  if (live?.sourceId && remap.has(live.sourceId)) live.sourceId = remap.get(live.sourceId) as string;
+  saveConfig({ ...cfg, customSources: sources });
+  return changed;
+}
+
 /** Registers a user-picked wallpaper directory as a custom source. */
 export function registerCustomSource(input: string): { id: string; dir: string; name?: string } {
   const dir = path.resolve(resolveSceneInput(input));
   if (!fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) {
     throw new Error(`not a wallpaper directory: ${dir}`);
   }
-  const id = `custom-${crypto.createHash("sha1").update(dir.toLowerCase()).digest("hex").slice(0, 10)}`;
+  const id = customSourceId(dir);
   const sources = storedCustomSources().filter((c) => c.id !== id);
   let name: string | undefined;
   try {

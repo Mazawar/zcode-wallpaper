@@ -26,6 +26,9 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+// execFileP is the execFile wrapper (argv array, no shell) — keep the honest
+// name at call sites; aliasing it as `exec` misleads readers and CWE-78
+// matchers alike (D42).
 import { execFileP } from "./exec.js";
 import { wrapperDir } from "./paths.js";
 
